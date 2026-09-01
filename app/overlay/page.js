@@ -33,17 +33,22 @@ function OverlayContent() {
   const textColor = searchParams.get('color') || '#ffffff';
   const bgColor = searchParams.get('bg') || '#9146ff';
   const speed = (parseInt(searchParams.get('speed')) || 5) * 1000;
-  const font = searchParams.get('font') || 'sans';
+  const font = searchParams.get('font') || 'rajdhani';
 
-  // Kanalliste zusammenstellen
+  // Hilfsfunktion: Bereinigt alte Handles von doppeltem Text wie "TIKTOK:"
+  const cleanHandle = (val) => {
+    if (!val) return '';
+    return val.replace(/^(tiktok|twitch|youtube|instagram|insta):\s*/i, '');
+  };
+
   const channels = [];
-  if (searchParams.get('twitch')) channels.push({ key: 'twitch', platform: 'Twitch', handle: searchParams.get('twitch') });
-  if (searchParams.get('tiktok')) channels.push({ key: 'tiktok', platform: 'TikTok', handle: searchParams.get('tiktok') });
-  if (searchParams.get('youtube')) channels.push({ key: 'youtube', platform: 'YouTube', handle: searchParams.get('youtube') });
-  if (searchParams.get('insta')) channels.push({ key: 'insta', platform: 'Instagram', handle: searchParams.get('insta') });
+  if (searchParams.get('twitch')) channels.push({ key: 'twitch', handle: cleanHandle(searchParams.get('twitch')) });
+  if (searchParams.get('tiktok')) channels.push({ key: 'tiktok', handle: cleanHandle(searchParams.get('tiktok')) });
+  if (searchParams.get('youtube')) channels.push({ key: 'youtube', handle: cleanHandle(searchParams.get('youtube')) });
+  if (searchParams.get('insta')) channels.push({ key: 'insta', handle: cleanHandle(searchParams.get('insta')) });
 
   if (channels.length === 0) {
-    channels.push({ key: 'twitch', platform: 'Twitch', handle: 'DeinName' });
+    channels.push({ key: 'twitch', handle: 'DeinName' });
   }
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -65,7 +70,6 @@ function OverlayContent() {
 
   const current = channels[currentIndex];
 
-  // Font Family Zuweisung
   const fontStyles = {
     rajdhani: 'font-["Rajdhani",sans-serif]',
     orbitron: 'font-["Orbitron",sans-serif]',
@@ -75,7 +79,6 @@ function OverlayContent() {
 
   return (
     <>
-      {/* Dynamic Google Fonts Loading */}
       <link
         href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&family=Orbitron:wght@700&family=Rajdhani:wght@700&display=swap"
         rel="stylesheet"
@@ -84,17 +87,16 @@ function OverlayContent() {
       <div className="w-screen h-screen bg-transparent flex items-start justify-start p-6">
         <div
           className={`px-5 py-2.5 rounded-full font-bold shadow-2xl flex items-center gap-3 transition-all duration-500 transform ${
-            fontStyles[font] || fontStyles.sans
+            fontStyles[font] || fontStyles.rajdhani
           } ${
             fade ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 -translate-y-2'
           }`}
           style={{ backgroundColor: bgColor, color: textColor }}
         >
-          {/* SVG Icon der jeweiligen Plattform */}
           <span className="flex items-center justify-center">
             {Icons[current.key]}
           </span>
-          <span className="text-sm uppercase tracking-wider">{current.handle}</span>
+          <span className="text-base uppercase tracking-wider">{current.handle}</span>
         </div>
       </div>
     </>
