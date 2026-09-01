@@ -5,7 +5,7 @@ import { useState } from 'react';
 export default function Home() {
   const [activeTab, setActiveTab] = useState('social');
 
-  // State für Social Multi-Overlay
+  // Social Overlay States
   const [twitch, setTwitch] = useState('');
   const [tiktok, setTiktok] = useState('');
   const [youtube, setYoutube] = useState('');
@@ -14,8 +14,10 @@ export default function Home() {
   const [textColor, setTextColor] = useState('#ffffff');
   const [speed, setSpeed] = useState(5);
   const [font, setFont] = useState('rajdhani');
+  const [style, setStyle] = useState('pill');
+  const [animation, setAnimation] = useState('fade');
 
-  // State für Goal Bar
+  // Goal Bar States
   const [goalTitle, setGoalTitle] = useState('Follower Goal');
   const [goalCurrent, setGoalCurrent] = useState(250);
   const [goalTarget, setGoalTarget] = useState(500);
@@ -23,10 +25,10 @@ export default function Home() {
   const [goalBgColor, setGoalBgColor] = useState('#1f1f23');
   const [goalTextColor, setGoalTextColor] = useState('#ffffff');
   const [goalFont, setGoalFont] = useState('rajdhani');
+  const [goalStyle, setGoalStyle] = useState('pill');
 
   const [copied, setCopied] = useState(false);
 
-  // Basis-URL dynamisch ermitteln
   const getBaseUrl = () => {
     if (typeof window !== 'undefined') {
       return window.location.origin;
@@ -34,7 +36,6 @@ export default function Home() {
     return '';
   };
 
-  // Social Link Generierung
   const generateSocialUrl = () => {
     const params = new URLSearchParams();
     if (twitch) params.append('twitch', twitch);
@@ -46,11 +47,12 @@ export default function Home() {
     if (textColor !== '#ffffff') params.append('color', textColor);
     if (speed !== 5) params.append('speed', speed.toString());
     if (font !== 'rajdhani') params.append('font', font);
+    if (style !== 'pill') params.append('style', style);
+    if (animation !== 'fade') params.append('animation', animation);
 
     return `${getBaseUrl()}/overlay?${params.toString()}`;
   };
 
-  // Goal Bar Link Generierung
   const generateGoalUrl = () => {
     const params = new URLSearchParams();
     if (goalTitle) params.append('title', goalTitle);
@@ -61,6 +63,7 @@ export default function Home() {
     if (goalBgColor !== '#1f1f23') params.append('bg', goalBgColor);
     if (goalTextColor !== '#ffffff') params.append('color', goalTextColor);
     if (goalFont !== 'rajdhani') params.append('font', goalFont);
+    if (goalStyle !== 'pill') params.append('style', goalStyle);
 
     return `${getBaseUrl()}/goal?${params.toString()}`;
   };
@@ -83,7 +86,6 @@ export default function Home() {
           Erstelle deine individuellen Overlays für OBS Studio.
         </p>
 
-        {/* Tab-Steuerung */}
         <div className="flex bg-slate-950 p-1.5 rounded-2xl mb-8 border border-slate-800">
           <button
             onClick={() => setActiveTab('social')}
@@ -107,7 +109,7 @@ export default function Home() {
           </button>
         </div>
 
-        {/* Formular für Social Multi-Overlay */}
+        {/* Formular Social */}
         {activeTab === 'social' && (
           <div className="space-y-4">
             <div>
@@ -181,7 +183,40 @@ export default function Home() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                  Wechselzeit (Sekunden)
+                  Design-Stil
+                </label>
+                <select
+                  value={style}
+                  onChange={(e) => setStyle(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
+                >
+                  <option value="pill">Pill (Abgerundet)</option>
+                  <option value="neon">Neon Glow (Leuchtend)</option>
+                  <option value="square">Square (Modern / Eckig)</option>
+                  <option value="minimal">Minimal (Transparent)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Animation
+                </label>
+                <select
+                  value={animation}
+                  onChange={(e) => setAnimation(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
+                >
+                  <option value="fade">Fade (Ausblenden)</option>
+                  <option value="slide">Slide (Einschieben)</option>
+                  <option value="bounce">Bounce (Hüpfen)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Wechselzeit (Sek.)
                 </label>
                 <input
                   type="number"
@@ -212,7 +247,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* Formular für Goal Bar */}
+        {/* Formular Goal */}
         {activeTab === 'goal' && (
           <div className="space-y-4">
             <div>
@@ -221,7 +256,7 @@ export default function Home() {
               </label>
               <input
                 type="text"
-                placeholder="z.B. Follower Goal / Sub Goal"
+                placeholder="z.B. Follower Goal"
                 value={goalTitle}
                 onChange={(e) => setGoalTitle(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
@@ -297,25 +332,43 @@ export default function Home() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                Schriftart
-              </label>
-              <select
-                value={goalFont}
-                onChange={(e) => setGoalFont(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
-              >
-                <option value="rajdhani">Rajdhani (Gaming)</option>
-                <option value="orbitron">Orbitron (Futuristic)</option>
-                <option value="montserrat">Montserrat (Clean)</option>
-                <option value="sans">Sans-Serif (Standard)</option>
-              </select>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Design-Stil
+                </label>
+                <select
+                  value={goalStyle}
+                  onChange={(e) => setGoalStyle(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
+                >
+                  <option value="pill">Pill (Abgerundet)</option>
+                  <option value="neon">Neon Glow (Leuchtend)</option>
+                  <option value="square">Square (Modern / Eckig)</option>
+                  <option value="minimal">Minimal (Transparent)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Schriftart
+                </label>
+                <select
+                  value={goalFont}
+                  onChange={(e) => setGoalFont(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
+                >
+                  <option value="rajdhani">Rajdhani (Gaming)</option>
+                  <option value="orbitron">Orbitron (Futuristic)</option>
+                  <option value="montserrat">Montserrat (Clean)</option>
+                  <option value="sans">Sans-Serif (Standard)</option>
+                </select>
+              </div>
             </div>
           </div>
         )}
 
-        {/* Generierter Link Output */}
+        {/* Output */}
         <div className="mt-8 pt-6 border-t border-slate-800">
           <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
             Generierter OBS Link ({activeTab === 'social' ? 'Social Multi-Overlay' : 'Goal Bar'})
