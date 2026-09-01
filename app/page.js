@@ -1,145 +1,341 @@
 'use client';
+
 import { useState } from 'react';
 
 export default function Home() {
-  const [twitch, setTwitch] = useState('Julixn');
-  const [tiktok, setTiktok] = useState('@julixn_tv');
-  const [youtube, setYoutube] = useState('JulixnGaming');
-  const [instagram, setInstagram] = useState('');
-  const [textColor, setTextColor] = useState('#ffffff');
+  const [activeTab, setActiveTab] = useState('social');
+
+  // State für Social Multi-Overlay
+  const [twitch, setTwitch] = useState('');
+  const [tiktok, setTiktok] = useState('');
+  const [youtube, setYoutube] = useState('');
+  const [insta, setInsta] = useState('');
   const [bgColor, setBgColor] = useState('#9146ff');
-  const [speed, setSpeed] = useState('5'); // Sekunden
+  const [textColor, setTextColor] = useState('#ffffff');
+  const [speed, setSpeed] = useState(5);
+  const [font, setFont] = useState('rajdhani');
 
-  // Generiert den OBS-Link mit allen Parametern
-  const generatedLink = typeof window !== 'undefined' 
-    ? `${window.location.origin}/overlay?twitch=${encodeURIComponent(twitch)}&tiktok=${encodeURIComponent(tiktok)}&youtube=${encodeURIComponent(youtube)}&insta=${encodeURIComponent(instagram)}&color=${encodeURIComponent(textColor)}&bg=${encodeURIComponent(bgColor)}&speed=${speed}`
-    : '';
+  // State für Goal Bar
+  const [goalTitle, setGoalTitle] = useState('Follower Goal');
+  const [goalCurrent, setGoalCurrent] = useState(250);
+  const [goalTarget, setGoalTarget] = useState(500);
+  const [goalBarColor, setGoalBarColor] = useState('#9146ff');
+  const [goalBgColor, setGoalBgColor] = useState('#1f1f23');
+  const [goalTextColor, setGoalTextColor] = useState('#ffffff');
+  const [goalFont, setGoalFont] = useState('rajdhani');
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(generatedLink);
-    alert('OBS-Rotator-Link in die Zwischenablage kopiert!');
+  const [copied, setCopied] = useState(false);
+
+  // Basis-URL dynamisch ermitteln
+  const getBaseUrl = () => {
+    if (typeof window !== 'undefined') {
+      return window.location.origin;
+    }
+    return '';
+  };
+
+  // Social Link Generierung
+  const generateSocialUrl = () => {
+    const params = new URLSearchParams();
+    if (twitch) params.append('twitch', twitch);
+    if (tiktok) params.append('tiktok', tiktok);
+    if (youtube) params.append('youtube', youtube);
+    if (insta) params.append('insta', insta);
+
+    if (bgColor !== '#9146ff') params.append('bg', bgColor);
+    if (textColor !== '#ffffff') params.append('color', textColor);
+    if (speed !== 5) params.append('speed', speed.toString());
+    if (font !== 'rajdhani') params.append('font', font);
+
+    return `${getBaseUrl()}/overlay?${params.toString()}`;
+  };
+
+  // Goal Bar Link Generierung
+  const generateGoalUrl = () => {
+    const params = new URLSearchParams();
+    if (goalTitle) params.append('title', goalTitle);
+    params.append('current', goalCurrent.toString());
+    params.append('target', goalTarget.toString());
+
+    if (goalBarColor !== '#9146ff') params.append('barColor', goalBarColor);
+    if (goalBgColor !== '#1f1f23') params.append('bg', goalBgColor);
+    if (goalTextColor !== '#ffffff') params.append('color', goalTextColor);
+    if (goalFont !== 'rajdhani') params.append('font', goalFont);
+
+    return `${getBaseUrl()}/goal?${params.toString()}`;
+  };
+
+  const currentGeneratedUrl = activeTab === 'social' ? generateSocialUrl() : generateGoalUrl();
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(currentGeneratedUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white p-8 font-sans">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <header className="border-b border-slate-800 pb-4">
-          <h1 className="text-3xl font-bold text-purple-400">Social Media Rotator Generator</h1>
-          <p className="text-slate-400 text-sm">Wechselt automatisch zwischen deinen Social-Media-Accounts im Stream.</p>
-        </header>
+    <main className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-6 font-sans">
+      <div className="max-w-xl w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl">
+        <h1 className="text-3xl font-extrabold text-center mb-2 bg-gradient-to-r from-purple-400 to-pink-500 bg-clip-text text-transparent">
+          Stream Overlay Generator
+        </h1>
+        <p className="text-slate-400 text-center mb-8 text-sm">
+          Erstelle deine individuellen Overlays für OBS Studio.
+        </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {/* Formular */}
-          <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
-            <h2 className="text-xl font-semibold mb-2">Social Media Handles</h2>
-            
+        {/* Tab-Steuerung */}
+        <div className="flex bg-slate-950 p-1.5 rounded-2xl mb-8 border border-slate-800">
+          <button
+            onClick={() => setActiveTab('social')}
+            className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all ${
+              activeTab === 'social'
+                ? 'bg-purple-600 text-white shadow-lg'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            📱 Social Rotation
+          </button>
+          <button
+            onClick={() => setActiveTab('goal')}
+            className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all ${
+              activeTab === 'goal'
+                ? 'bg-purple-600 text-white shadow-lg'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            🎯 Goal Bar
+          </button>
+        </div>
+
+        {/* Formular für Social Multi-Overlay */}
+        {activeTab === 'social' && (
+          <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">Twitch</label>
-              <input 
-                type="text" 
-                value={twitch} 
-                onChange={(e) => setTwitch(e.target.value)}
-                placeholder="Nutzername (leer lassen zum Deaktivieren)"
-                className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white focus:outline-none focus:border-purple-500"
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                Social Media Handles
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Twitch Name"
+                  value={twitch}
+                  onChange={(e) => setTwitch(e.target.value)}
+                  className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+                <input
+                  type="text"
+                  placeholder="TikTok Name"
+                  value={tiktok}
+                  onChange={(e) => setTiktok(e.target.value)}
+                  className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+                <input
+                  type="text"
+                  placeholder="YouTube Name"
+                  value={youtube}
+                  onChange={(e) => setYoutube(e.target.value)}
+                  className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+                <input
+                  type="text"
+                  placeholder="Instagram Name"
+                  value={insta}
+                  onChange={(e) => setInsta(e.target.value)}
+                  className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Hintergrundfarbe
+                </label>
+                <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2">
+                  <input
+                    type="color"
+                    value={bgColor}
+                    onChange={(e) => setBgColor(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer bg-transparent border-0"
+                  />
+                  <span className="text-xs uppercase font-mono text-slate-300">{bgColor}</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Textfarbe
+                </label>
+                <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2">
+                  <input
+                    type="color"
+                    value={textColor}
+                    onChange={(e) => setTextColor(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer bg-transparent border-0"
+                  />
+                  <span className="text-xs uppercase font-mono text-slate-300">{textColor}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Wechselzeit (Sekunden)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="60"
+                  value={speed}
+                  onChange={(e) => setSpeed(Number(e.target.value))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Schriftart
+                </label>
+                <select
+                  value={font}
+                  onChange={(e) => setFont(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
+                >
+                  <option value="rajdhani">Rajdhani (Gaming)</option>
+                  <option value="orbitron">Orbitron (Futuristic)</option>
+                  <option value="montserrat">Montserrat (Clean)</option>
+                  <option value="sans">Sans-Serif (Standard)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Formular für Goal Bar */}
+        {activeTab === 'goal' && (
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                Titel des Ziels
+              </label>
+              <input
+                type="text"
+                placeholder="z.B. Follower Goal / Sub Goal"
+                value={goalTitle}
+                onChange={(e) => setGoalTitle(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">TikTok</label>
-              <input 
-                type="text" 
-                value={tiktok} 
-                onChange={(e) => setTiktok(e.target.value)}
-                placeholder="@Nutzername"
-                className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white focus:outline-none focus:border-purple-500"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Aktueller Stand
+                </label>
+                <input
+                  type="number"
+                  value={goalCurrent}
+                  onChange={(e) => setGoalCurrent(Number(e.target.value))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Ziel-Wert
+                </label>
+                <input
+                  type="number"
+                  value={goalTarget}
+                  onChange={(e) => setGoalTarget(Number(e.target.value))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+              </div>
             </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">YouTube</label>
-              <input 
-                type="text" 
-                value={youtube} 
-                onChange={(e) => setYoutube(e.target.value)}
-                placeholder="Kanalname"
-                className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white focus:outline-none focus:border-purple-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">Instagram</label>
-              <input 
-                type="text" 
-                value={instagram} 
-                onChange={(e) => setInstagram(e.target.value)}
-                placeholder="@Nutzername"
-                className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white focus:outline-none focus:border-purple-500"
-              />
-            </div>
-
-            <hr className="border-slate-700 my-4" />
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">Textfarbe</label>
-                <input 
-                  type="color" 
-                  value={textColor} 
-                  onChange={(e) => setTextColor(e.target.value)}
-                  className="w-full h-9 bg-slate-900 border border-slate-700 rounded cursor-pointer"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">Akzentfarbe</label>
-                <input 
-                  type="color" 
-                  value={bgColor} 
-                  onChange={(e) => setBgColor(e.target.value)}
-                  className="w-full h-9 bg-slate-900 border border-slate-700 rounded cursor-pointer"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">Intervall (Sek)</label>
-                <input 
-                  type="number" 
-                  value={speed} 
-                  onChange={(e) => setSpeed(e.target.value)}
-                  min="2"
-                  max="30"
-                  className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white focus:outline-none focus:border-purple-500"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Vorschau & Link */}
-          <div className="flex flex-col justify-between bg-slate-800 p-6 rounded-xl border border-slate-700">
-            <div>
-              <h2 className="text-xl font-semibold mb-4">Vorschau</h2>
-              <div className="bg-slate-950 p-8 rounded-lg border border-dashed border-slate-700 flex justify-center items-center min-h-[160px]">
-                <div 
-                  className="px-6 py-3 rounded-full font-bold shadow-lg flex items-center gap-2 transition-all duration-300"
-                  style={{ backgroundColor: bgColor, color: textColor }}
-                >
-                  <span className="text-xs opacity-75 uppercase tracking-wider">Rotator Active</span>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Balkenfarbe
+                </label>
+                <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2">
+                  <input
+                    type="color"
+                    value={goalBarColor}
+                    onChange={(e) => setGoalBarColor(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer bg-transparent border-0"
+                  />
                 </div>
               </div>
-              <p className="text-xs text-slate-400 text-center mt-3">
-                Im echten OBS-Overlay wechseln die eingegebenen Netzwerke automatisch durch.
-              </p>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Box-Farbe
+                </label>
+                <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2">
+                  <input
+                    type="color"
+                    value={goalBgColor}
+                    onChange={(e) => setGoalBgColor(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer bg-transparent border-0"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Textfarbe
+                </label>
+                <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2">
+                  <input
+                    type="color"
+                    value={goalTextColor}
+                    onChange={(e) => setGoalTextColor(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer bg-transparent border-0"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className="mt-6">
-              <button 
-                onClick={copyToClipboard}
-                className="w-full bg-purple-600 hover:bg-purple-500 font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md"
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                Schriftart
+              </label>
+              <select
+                value={goalFont}
+                onChange={(e) => setGoalFont(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
               >
-                Rotator-Link kopieren
-              </button>
+                <option value="rajdhani">Rajdhani (Gaming)</option>
+                <option value="orbitron">Orbitron (Futuristic)</option>
+                <option value="montserrat">Montserrat (Clean)</option>
+                <option value="sans">Sans-Serif (Standard)</option>
+              </select>
             </div>
+          </div>
+        )}
+
+        {/* Generierter Link Output */}
+        <div className="mt-8 pt-6 border-t border-slate-800">
+          <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+            Generierter OBS Link ({activeTab === 'social' ? 'Social Multi-Overlay' : 'Goal Bar'})
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              readOnly
+              value={currentGeneratedUrl}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs font-mono text-purple-400 focus:outline-none select-all"
+            />
+            <button
+              onClick={handleCopy}
+              className="bg-purple-600 hover:bg-purple-500 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition-all flex items-center shrink-0"
+            >
+              {copied ? 'Kopiert! ✓' : 'Kopieren'}
+            </button>
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
