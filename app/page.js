@@ -51,11 +51,30 @@ export default function Home() {
   const [goalFont, setGoalFont] = useState('rajdhani');
   const [goalStyle, setGoalStyle] = useState('pill');
 
+  // Donation Goal States (Steuerung & Overlay Sync)
+  const [donationCurrent, setDonationCurrent] = useState(0);
+  const [donationTarget, setDonationTarget] = useState(100);
+  const [donationDonor, setDonationDonor] = useState('Keine Spenden bisher');
+  const [donationCurrency, setDonationCurrency] = useState('€');
+
   const [copied, setCopied] = useState(false);
 
   // Preview State für Social Rotation
   const [previewIndex, setPreviewIndex] = useState(0);
   const [previewActive, setPreviewActive] = useState(true);
+
+  // Synchronisiere Donation-Daten mit localStorage für das OBS-Overlay
+  useEffect(() => {
+    if (activeTab === 'donation') {
+      const data = { 
+        current: donationCurrent, 
+        target: donationTarget, 
+        donor: donationDonor, 
+        currency: donationCurrency 
+      };
+      localStorage.setItem('donationGoalData', JSON.stringify(data));
+    }
+  }, [donationCurrent, donationTarget, donationDonor, donationCurrency, activeTab]);
 
   // Aktive Channels für Preview ermitteln
   const activeChannels = [];
@@ -69,7 +88,7 @@ export default function Home() {
 
   // Animation Loop für Preview
   useEffect(() => {
-    if (activeChannels.length <= 1) return;
+    if (activeTab !== 'social' || activeChannels.length <= 1) return;
 
     const interval = setInterval(() => {
       setPreviewActive(false);
@@ -80,7 +99,7 @@ export default function Home() {
     }, speed * 1000);
 
     return () => clearInterval(interval);
-  }, [activeChannels.length, speed]);
+  }, [activeChannels.length, speed, activeTab]);
 
   const currentPreviewChannel = activeChannels[previewIndex] || activeChannels[0];
 
@@ -123,12 +142,30 @@ export default function Home() {
     return `${getBaseUrl()}/goal?${params.toString()}`;
   };
 
-  const currentGeneratedUrl = activeTab === 'social' ? generateSocialUrl() : generateGoalUrl();
+  const generateDonationUrl = () => {
+    const params = new URLSearchParams();
+    params.append('current', donationCurrent.toString());
+    params.append('target', donationTarget.toString());
+    params.append('donor', donationDonor);
+    params.append('currency', donationCurrency);
+
+    return `${getBaseUrl()}/donation-goal?${params.toString()}`;
+  };
+
+  const currentGeneratedUrl = 
+    activeTab === 'social' ? generateSocialUrl() : 
+    activeTab === 'goal' ? generateGoalUrl() : 
+    generateDonationUrl();
 
   const handleCopy = () => {
     navigator.clipboard.writeText(currentGeneratedUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const addDonation = (amount, name) => {
+    setDonationCurrent(prev => prev + amount);
+    setDonationDonor(name);
   };
 
   const fontStyles = {
@@ -155,8 +192,8 @@ export default function Home() {
     return previewActive ? 'opacity-100 scale-100' : 'opacity-0 scale-95';
   };
 
-  // Goal Bar Prozent
   const goalPercentage = Math.min(Math.max(Math.round((goalCurrent / (goalTarget || 1)) * 100), 0), 100);
+  const donationPercentage = donationTarget > 0 ? Math.min(Math.round((donationCurrent / donationTarget) * 100), 100) : 0;
 
   return (
     <main className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-6 font-sans">
@@ -177,23 +214,33 @@ export default function Home() {
         <div className="flex bg-slate-950 p-1.5 rounded-2xl mb-6 border border-slate-800">
           <button
             onClick={() => setActiveTab('social')}
-            className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all ${
+            className={`flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
               activeTab === 'social'
                 ? 'bg-purple-600 text-white shadow-lg'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            📱 Social Rotation
+            📱 Social
           </button>
           <button
             onClick={() => setActiveTab('goal')}
-            className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all ${
+            className={`flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
               activeTab === 'goal'
                 ? 'bg-purple-600 text-white shadow-lg'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
             🎯 Goal Bar
+          </button>
+          <button
+            onClick={() => setActiveTab('donation')}
+            className={`flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
+              activeTab === 'donation'
+                ? 'bg-purple-600 text-white shadow-lg'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            🎁 Donations
           </button>
         </div>
 
@@ -202,7 +249,7 @@ export default function Home() {
           <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
             Live Vorschau
           </label>
-          <div className="w-full h-32 rounded-2xl border border-slate-800 flex items-center justify-center overflow-hidden relative bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-950/80">
+          <div className="w-full h-36 rounded-2xl border border-slate-800 flex items-center justify-center overflow-hidden relative bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-950/80 p-4">
             {activeTab === 'social' ? (
               <div
                 className={`font-bold flex items-center gap-3 transition-all duration-500 transform ${
@@ -219,7 +266,7 @@ export default function Home() {
                 </span>
                 <span className="text-base uppercase tracking-wider">{currentPreviewChannel.handle}</span>
               </div>
-            ) : (
+            ) : activeTab === 'goal' ? (
               <div
                 className={`w-80 relative overflow-hidden transition-all duration-300 ${
                   fontStyles[goalFont] || fontStyles.rajdhani
@@ -256,6 +303,31 @@ export default function Home() {
                 <div className="text-right text-[10px] mt-1 font-semibold opacity-80">
                   {goalPercentage}%
                 </div>
+              </div>
+            ) : (
+              <div className="bg-slate-900/90 backdrop-blur-md text-white p-4 rounded-2xl shadow-2xl w-72 border border-white/10 font-sans">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-indigo-400">Spendenziel</span>
+                  <span className="text-[10px] font-semibold text-slate-300">{donationPercentage}%</span>
+                </div>
+
+                <div className="flex justify-between items-baseline mb-2">
+                  <span className="text-xl font-black text-white">{donationCurrent}{donationCurrency}</span>
+                  <span className="text-xs text-slate-400">von {donationTarget}{donationCurrency}</span>
+                </div>
+
+                <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden mb-2 p-0.5">
+                  <div 
+                    className="bg-gradient-to-r from-indigo-500 to-emerald-400 h-full rounded-full transition-all duration-500 ease-out"
+                    style={{ width: `${donationPercentage}%` }}
+                  ></div>
+                </div>
+
+                {donationDonor && (
+                  <div className="text-[10px] text-slate-400 truncate bg-slate-950/50 px-2.5 py-1 rounded-lg border border-white/5">
+                    🎁 <span className="text-white font-medium">{donationDonor}</span>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -520,10 +592,96 @@ export default function Home() {
           </div>
         )}
 
+        {/* Formular Donation Control */}
+        {activeTab === 'donation' && (
+          <div className="space-y-4">
+            <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+              <label className="block text-xs uppercase tracking-wider text-slate-400 mb-3 font-semibold">Schnell-Spende hinzufügen</label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button 
+                  onClick={() => addDonation(5, `Supporter (+5${donationCurrency})`)}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-2 rounded-xl text-xs transition-all shadow-lg shadow-emerald-600/20"
+                >
+                  +5 {donationCurrency}
+                </button>
+                <button 
+                  onClick={() => addDonation(10, `Supporter (+10${donationCurrency})`)}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-2 rounded-xl text-xs transition-all shadow-lg shadow-emerald-600/20"
+                >
+                  +10 {donationCurrency}
+                </button>
+                <button 
+                  onClick={() => addDonation(20, `Supporter (+20${donationCurrency})`)}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-2 rounded-xl text-xs transition-all shadow-lg shadow-emerald-600/20"
+                >
+                  +20 {donationCurrency}
+                </button>
+                <button 
+                  onClick={() => addDonation(50, `Epic Supporter (+50${donationCurrency})`)}
+                  className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-2 rounded-xl text-xs transition-all shadow-lg shadow-indigo-600/20"
+                >
+                  +50 {donationCurrency}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Aktueller Betrag</label>
+                <div className="flex gap-2">
+                  <input 
+                    type="number" 
+                    value={donationCurrent} 
+                    onChange={(e) => setDonationCurrent(Number(e.target.value))}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                  />
+                  <button onClick={() => setDonationCurrent(0)} className="bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-300 px-3 rounded-xl text-xs font-semibold">0</button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Ziel-Betrag</label>
+                <input 
+                  type="number" 
+                  value={donationTarget} 
+                  onChange={(e) => setDonationTarget(Number(e.target.value))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Währung</label>
+                <select 
+                  value={donationCurrency} 
+                  onChange={(e) => setDonationCurrency(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
+                >
+                  <option value="€">Euro (€)</option>
+                  <option value="$">US Dollar ($)</option>
+                  <option value="CHF">Franken (CHF)</option>
+                  <option value=" Bits">Bits</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Letzter Spender</label>
+                <input 
+                  type="text" 
+                  value={donationDonor} 
+                  onChange={(e) => setDonationDonor(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Output Link */}
         <div className="mt-8 pt-6 border-t border-slate-800">
           <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-            Generierter OBS Link ({activeTab === 'social' ? 'Social Multi-Overlay' : 'Goal Bar'})
+            Generierter OBS Link ({activeTab === 'social' ? 'Social Multi-Overlay' : activeTab === 'goal' ? 'Goal Bar' : 'Donation Goal Overlay'})
           </label>
           <div className="flex gap-2">
             <input
