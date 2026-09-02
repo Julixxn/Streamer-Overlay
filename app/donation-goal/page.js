@@ -11,18 +11,20 @@ function DonationGoalOverlayContent() {
   const [currency] = useState(searchParams.get('currency') || '€');
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      const saved = localStorage.getItem('donationGoalData');
-      if (saved) {
-        try {
-          const data = JSON.parse(saved);
-          setCurrent(data.current);
-          setTarget(data.target);
-          setDonor(data.donor);
-        } catch (e) {}
+    const source = new EventSource('/api/donation');
+
+    source.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (typeof data.current === 'number') setCurrent(data.current);
+        if (typeof data.target === 'number') setTarget(data.target);
+        if (typeof data.donor === 'string') setDonor(data.donor);
+      } catch {
+        // ungültiges Event, ignorieren
       }
-    }, 500);
-    return () => clearInterval(interval);
+    };
+
+    return () => source.close();
   }, []);
 
   const percentage = target > 0 ? Math.min(Math.round((current / target) * 100), 100) : 0;

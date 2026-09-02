@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTwitchChat } from '@/lib/useTwitchChat';
 
 // SVG Icons für die Preview
 const Icons = {
@@ -57,24 +58,43 @@ export default function Home() {
   const [donationDonor, setDonationDonor] = useState('Keine Spenden bisher');
   const [donationCurrency, setDonationCurrency] = useState('€');
 
+  // Chat Box States
+  const [chatChannel, setChatChannel] = useState('');
+  const [chatBg, setChatBg] = useState('#0f172a');
+  const [chatTextColor, setChatTextColor] = useState('#ffffff');
+  const [chatFont, setChatFont] = useState('rajdhani');
+  const [chatStyle, setChatStyle] = useState('pill');
+  const [chatMax, setChatMax] = useState(8);
+  const [chatUserColors, setChatUserColors] = useState(true);
+  const [chatHideCommands, setChatHideCommands] = useState(true);
+
   const [copied, setCopied] = useState(false);
 
   // Preview State für Social Rotation
   const [previewIndex, setPreviewIndex] = useState(0);
   const [previewActive, setPreviewActive] = useState(true);
 
-  // Synchronisiere Donation-Daten mit localStorage für das OBS-Overlay
+  // Synchronisiere Donation-Daten live über Server-Sent Events mit dem OBS-Overlay
   useEffect(() => {
-    if (activeTab === 'donation') {
-      const data = { 
-        current: donationCurrent, 
-        target: donationTarget, 
-        donor: donationDonor, 
-        currency: donationCurrency 
-      };
-      localStorage.setItem('donationGoalData', JSON.stringify(data));
-    }
+    if (activeTab !== 'donation') return;
+
+    fetch('/api/donation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        current: donationCurrent,
+        target: donationTarget,
+        donor: donationDonor,
+        currency: donationCurrency,
+      }),
+    }).catch(() => {});
   }, [donationCurrent, donationTarget, donationDonor, donationCurrency, activeTab]);
+
+  // Live-Vorschau des Twitch-Chats (echte Verbindung, nur wenn ein Kanal eingetragen ist)
+  const { messages: chatPreviewMessages } = useTwitchChat(
+    activeTab === 'chat' ? chatChannel : '',
+    { maxMessages: chatMax, hideCommands: chatHideCommands }
+  );
 
   // Aktive Channels für Preview ermitteln
   const activeChannels = [];
@@ -152,10 +172,26 @@ export default function Home() {
     return `${getBaseUrl()}/donation-goal?${params.toString()}`;
   };
 
-  const currentGeneratedUrl = 
-    activeTab === 'social' ? generateSocialUrl() : 
-    activeTab === 'goal' ? generateGoalUrl() : 
-    generateDonationUrl();
+  const generateChatUrl = () => {
+    const params = new URLSearchParams();
+    params.append('channel', chatChannel);
+
+    if (chatBg !== '#0f172a') params.append('bg', chatBg);
+    if (chatTextColor !== '#ffffff') params.append('color', chatTextColor);
+    if (chatFont !== 'rajdhani') params.append('font', chatFont);
+    if (chatStyle !== 'pill') params.append('style', chatStyle);
+    if (chatMax !== 8) params.append('max', chatMax.toString());
+    if (!chatUserColors) params.append('userColors', 'false');
+    if (!chatHideCommands) params.append('hideCommands', 'false');
+
+    return `${getBaseUrl()}/chat?${params.toString()}`;
+  };
+
+  const currentGeneratedUrl =
+    activeTab === 'social' ? generateSocialUrl() :
+    activeTab === 'goal' ? generateGoalUrl() :
+    activeTab === 'donation' ? generateDonationUrl() :
+    generateChatUrl();
 
   const handleCopy = () => {
     navigator.clipboard.writeText(currentGeneratedUrl);
@@ -180,6 +216,12 @@ export default function Home() {
     square: 'rounded-lg border border-white/10 shadow-xl px-5 py-2.5',
     minimal: 'bg-transparent shadow-none px-2 py-1',
     neon: 'rounded-full px-5 py-2.5'
+  };
+
+  const chatBubbleStyles = {
+    pill: 'rounded-2xl px-4 py-2',
+    square: 'rounded-md border border-white/10 px-4 py-2',
+    minimal: 'bg-transparent px-1 py-0.5'
   };
 
   const getAnimationClasses = () => {
@@ -211,10 +253,10 @@ export default function Home() {
         </p>
 
         {/* Tab-Steuerung */}
-        <div className="flex bg-slate-950 p-1.5 rounded-2xl mb-6 border border-slate-800">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-950 p-1.5 rounded-2xl mb-6 border border-slate-800">
           <button
             onClick={() => setActiveTab('social')}
-            className={`flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
+            className={`py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
               activeTab === 'social'
                 ? 'bg-purple-600 text-white shadow-lg'
                 : 'text-slate-400 hover:text-white'
@@ -224,7 +266,7 @@ export default function Home() {
           </button>
           <button
             onClick={() => setActiveTab('goal')}
-            className={`flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
+            className={`py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
               activeTab === 'goal'
                 ? 'bg-purple-600 text-white shadow-lg'
                 : 'text-slate-400 hover:text-white'
@@ -234,13 +276,23 @@ export default function Home() {
           </button>
           <button
             onClick={() => setActiveTab('donation')}
-            className={`flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
+            className={`py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
               activeTab === 'donation'
                 ? 'bg-purple-600 text-white shadow-lg'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
             🎁 Donations
+          </button>
+          <button
+            onClick={() => setActiveTab('chat')}
+            className={`py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
+              activeTab === 'chat'
+                ? 'bg-purple-600 text-white shadow-lg'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            💬 Chat
           </button>
         </div>
 
@@ -249,7 +301,7 @@ export default function Home() {
           <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
             Live Vorschau
           </label>
-          <div className="w-full h-36 rounded-2xl border border-slate-800 flex items-center justify-center overflow-hidden relative bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-950/80 p-4">
+          <div className={`w-full ${activeTab === 'chat' ? 'h-64' : 'h-36'} rounded-2xl border border-slate-800 flex items-center justify-center overflow-hidden relative bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-950/80 p-4`}>
             {activeTab === 'social' ? (
               <div
                 className={`font-bold flex items-center gap-3 transition-all duration-500 transform ${
@@ -304,7 +356,7 @@ export default function Home() {
                   {goalPercentage}%
                 </div>
               </div>
-            ) : (
+            ) : activeTab === 'donation' ? (
               <div className="bg-slate-900/90 backdrop-blur-md text-white p-4 rounded-2xl shadow-2xl w-72 border border-white/10 font-sans">
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-[10px] uppercase tracking-wider font-bold text-indigo-400">Spendenziel</span>
@@ -317,7 +369,7 @@ export default function Home() {
                 </div>
 
                 <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden mb-2 p-0.5">
-                  <div 
+                  <div
                     className="bg-gradient-to-r from-indigo-500 to-emerald-400 h-full rounded-full transition-all duration-500 ease-out"
                     style={{ width: `${donationPercentage}%` }}
                   ></div>
@@ -327,6 +379,35 @@ export default function Home() {
                   <div className="text-[10px] text-slate-400 truncate bg-slate-950/50 px-2.5 py-1 rounded-lg border border-white/5">
                     🎁 <span className="text-white font-medium">{donationDonor}</span>
                   </div>
+                )}
+              </div>
+            ) : (
+              <div className="w-full h-full flex flex-col justify-end gap-2 overflow-hidden">
+                {!chatChannel ? (
+                  <p className="text-slate-500 text-xs text-center">Twitch-Kanal eingeben, um den Live-Chat zu sehen.</p>
+                ) : chatPreviewMessages.length === 0 ? (
+                  <p className="text-slate-500 text-xs text-center">Verbinde mit #{chatChannel} … warte auf Nachrichten.</p>
+                ) : (
+                  chatPreviewMessages.slice(-4).map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`flex items-baseline gap-2 text-sm shadow-xl ${
+                        fontStyles[chatFont] || fontStyles.rajdhani
+                      } ${chatBubbleStyles[chatStyle] || chatBubbleStyles.pill}`}
+                      style={{
+                        backgroundColor: chatStyle === 'minimal' ? 'transparent' : chatBg,
+                        color: chatTextColor,
+                      }}
+                    >
+                      <span
+                        className="font-bold shrink-0"
+                        style={{ color: chatUserColors && msg.color ? msg.color : chatTextColor }}
+                      >
+                        {msg.username}:
+                      </span>
+                      <span className="break-words">{msg.text}</span>
+                    </div>
+                  ))
                 )}
               </div>
             )}
@@ -661,7 +742,7 @@ export default function Home() {
                   <option value="€">Euro (€)</option>
                   <option value="$">US Dollar ($)</option>
                   <option value="CHF">Franken (CHF)</option>
-                  <option value=" Bits">Bits</option>
+                  <option value="Bits">Bits</option>
                 </select>
               </div>
 
@@ -678,10 +759,138 @@ export default function Home() {
           </div>
         )}
 
+        {/* Formular Chat Box */}
+        {activeTab === 'chat' && (
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                Twitch-Kanalname
+              </label>
+              <input
+                type="text"
+                placeholder="z.B. deinkanal"
+                value={chatChannel}
+                onChange={(e) => setChatChannel(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+              />
+              <p className="text-[11px] text-slate-500 mt-1.5">
+                Liest den öffentlichen Chat anonym per Twitch-IRC — kein Login nötig, funktioniert nur mit Twitch.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Hintergrundfarbe
+                </label>
+                <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2">
+                  <input
+                    type="color"
+                    value={chatBg}
+                    onChange={(e) => setChatBg(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer bg-transparent border-0"
+                  />
+                  <span className="text-xs uppercase font-mono text-slate-300">{chatBg}</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Textfarbe
+                </label>
+                <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2">
+                  <input
+                    type="color"
+                    value={chatTextColor}
+                    onChange={(e) => setChatTextColor(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer bg-transparent border-0"
+                  />
+                  <span className="text-xs uppercase font-mono text-slate-300">{chatTextColor}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Design-Stil
+                </label>
+                <select
+                  value={chatStyle}
+                  onChange={(e) => setChatStyle(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
+                >
+                  <option value="pill">Pill (Abgerundet)</option>
+                  <option value="square">Square (Modern / Eckig)</option>
+                  <option value="minimal">Minimal (Transparent)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Schriftart
+                </label>
+                <select
+                  value={chatFont}
+                  onChange={(e) => setChatFont(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
+                >
+                  <option value="rajdhani">Rajdhani (Gaming)</option>
+                  <option value="orbitron">Orbitron (Futuristic)</option>
+                  <option value="montserrat">Montserrat (Clean)</option>
+                  <option value="sans">Sans-Serif (Standard)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Max. Nachrichten
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="30"
+                  value={chatMax}
+                  onChange={(e) => setChatMax(Number(e.target.value))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+              </div>
+
+              <div className="flex flex-col gap-2 justify-end pb-1">
+                <label className="flex items-center gap-2 text-xs text-slate-300 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={chatUserColors}
+                    onChange={(e) => setChatUserColors(e.target.checked)}
+                    className="accent-purple-500 w-4 h-4"
+                  />
+                  Twitch-Nutzerfarben verwenden
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-300 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={chatHideCommands}
+                    onChange={(e) => setChatHideCommands(e.target.checked)}
+                    className="accent-purple-500 w-4 h-4"
+                  />
+                  Befehle (!command) ausblenden
+                </label>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Output Link */}
         <div className="mt-8 pt-6 border-t border-slate-800">
           <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-            Generierter OBS Link ({activeTab === 'social' ? 'Social Multi-Overlay' : activeTab === 'goal' ? 'Goal Bar' : 'Donation Goal Overlay'})
+            Generierter OBS Link ({
+              activeTab === 'social' ? 'Social Multi-Overlay' :
+              activeTab === 'goal' ? 'Goal Bar' :
+              activeTab === 'donation' ? 'Donation Goal Overlay' :
+              'Chat Box'
+            })
           </label>
           <div className="flex gap-2">
             <input
