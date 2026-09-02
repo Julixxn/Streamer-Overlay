@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useTwitchChat } from '@/lib/useTwitchChat';
+import { useTwitchAlerts, buildTestAlert } from '@/lib/useTwitchAlerts';
 
 // SVG Icons für die Preview
 const Icons = {
@@ -68,6 +69,20 @@ export default function Home() {
   const [chatUserColors, setChatUserColors] = useState(true);
   const [chatHideCommands, setChatHideCommands] = useState(true);
 
+  // Alert Box States
+  const [alertsChannel, setAlertsChannel] = useState('');
+  const [alertsBg, setAlertsBg] = useState('#4c1d95');
+  const [alertsTextColor, setAlertsTextColor] = useState('#ffffff');
+  const [alertsAccentColor, setAlertsAccentColor] = useState('#fbbf24');
+  const [alertsFont, setAlertsFont] = useState('rajdhani');
+  const [alertsStyle, setAlertsStyle] = useState('pill');
+  const [alertsDuration, setAlertsDuration] = useState(6);
+  const [alertsShowSubs, setAlertsShowSubs] = useState(true);
+  const [alertsShowGifts, setAlertsShowGifts] = useState(true);
+  const [alertsShowRaids, setAlertsShowRaids] = useState(true);
+  const [alertsMinRaid, setAlertsMinRaid] = useState(0);
+  const [testAlert, setTestAlert] = useState(null);
+
   const [copied, setCopied] = useState(false);
 
   // Preview State für Social Rotation
@@ -95,6 +110,25 @@ export default function Home() {
     activeTab === 'chat' ? chatChannel : '',
     { maxMessages: chatMax, hideCommands: chatHideCommands }
   );
+
+  // Live-Vorschau der Sub/Raid-Alerts (echte Verbindung, nur wenn ein Kanal eingetragen ist)
+  const { alert: liveAlertPreview } = useTwitchAlerts(
+    activeTab === 'alerts' ? alertsChannel : '',
+    {
+      displayMs: alertsDuration * 1000,
+      showSubs: alertsShowSubs,
+      showGifts: alertsShowGifts,
+      showRaids: alertsShowRaids,
+      minRaidViewers: alertsMinRaid,
+    }
+  );
+
+  const alertPreview = testAlert || liveAlertPreview;
+
+  const showTestAlert = (type) => {
+    setTestAlert({ ...buildTestAlert(type), id: `test-${Date.now()}` });
+    setTimeout(() => setTestAlert(null), alertsDuration * 1000);
+  };
 
   // Aktive Channels für Preview ermitteln
   const activeChannels = [];
@@ -187,11 +221,30 @@ export default function Home() {
     return `${getBaseUrl()}/chat?${params.toString()}`;
   };
 
+  const generateAlertsUrl = () => {
+    const params = new URLSearchParams();
+    params.append('channel', alertsChannel);
+
+    if (alertsBg !== '#4c1d95') params.append('bg', alertsBg);
+    if (alertsTextColor !== '#ffffff') params.append('color', alertsTextColor);
+    if (alertsAccentColor !== '#fbbf24') params.append('accent', alertsAccentColor);
+    if (alertsFont !== 'rajdhani') params.append('font', alertsFont);
+    if (alertsStyle !== 'pill') params.append('style', alertsStyle);
+    if (alertsDuration !== 6) params.append('duration', alertsDuration.toString());
+    if (!alertsShowSubs) params.append('subs', 'false');
+    if (!alertsShowGifts) params.append('gifts', 'false');
+    if (!alertsShowRaids) params.append('raids', 'false');
+    if (alertsMinRaid > 0) params.append('minRaid', alertsMinRaid.toString());
+
+    return `${getBaseUrl()}/alerts?${params.toString()}`;
+  };
+
   const currentGeneratedUrl =
     activeTab === 'social' ? generateSocialUrl() :
     activeTab === 'goal' ? generateGoalUrl() :
     activeTab === 'donation' ? generateDonationUrl() :
-    generateChatUrl();
+    activeTab === 'chat' ? generateChatUrl() :
+    generateAlertsUrl();
 
   const handleCopy = () => {
     navigator.clipboard.writeText(currentGeneratedUrl);
@@ -224,6 +277,27 @@ export default function Home() {
     minimal: 'bg-transparent px-1 py-0.5'
   };
 
+  const alertIcons = {
+    sub: '🎉',
+    resub: '🎉',
+    subgift: '🎁',
+    submysterygift: '🎁',
+    raid: '🚀'
+  };
+
+  const alertHeadlineText = (a) => {
+    switch (a.type) {
+      case 'sub': return `${a.username} ist jetzt Sub!`;
+      case 'resub': return `${a.username} ist seit ${a.months} Monaten dabei!`;
+      case 'subgift': return `${a.username} hat ${a.recipient} einen Sub geschenkt!`;
+      case 'submysterygift': return `${a.username} hat ${a.count} Subs verschenkt!`;
+      case 'raid': return `${a.username} raidet mit ${a.viewers} Zuschauern!`;
+      default: return '';
+    }
+  };
+
+  const alertSublineText = (a) => (a.type === 'raid' ? '' : a.tier);
+
   const getAnimationClasses = () => {
     if (animation === 'slide') {
       return previewActive ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-8';
@@ -253,7 +327,7 @@ export default function Home() {
         </p>
 
         {/* Tab-Steuerung */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-950 p-1.5 rounded-2xl mb-6 border border-slate-800">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-slate-950 p-1.5 rounded-2xl mb-6 border border-slate-800">
           <button
             onClick={() => setActiveTab('social')}
             className={`py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
@@ -294,6 +368,16 @@ export default function Home() {
           >
             💬 Chat
           </button>
+          <button
+            onClick={() => setActiveTab('alerts')}
+            className={`py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
+              activeTab === 'alerts'
+                ? 'bg-purple-600 text-white shadow-lg'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            🎉 Alerts
+          </button>
         </div>
 
         {/* PREVIEW BOX */}
@@ -301,7 +385,7 @@ export default function Home() {
           <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
             Live Vorschau
           </label>
-          <div className={`w-full ${activeTab === 'chat' ? 'h-64' : 'h-36'} rounded-2xl border border-slate-800 flex items-center justify-center overflow-hidden relative bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-950/80 p-4`}>
+          <div className={`w-full ${activeTab === 'chat' ? 'h-64' : activeTab === 'alerts' ? 'h-48' : 'h-36'} rounded-2xl border border-slate-800 flex items-center justify-center overflow-hidden relative bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-950/80 p-4`}>
             {activeTab === 'social' ? (
               <div
                 className={`font-bold flex items-center gap-3 transition-all duration-500 transform ${
@@ -381,7 +465,7 @@ export default function Home() {
                   </div>
                 )}
               </div>
-            ) : (
+            ) : activeTab === 'chat' ? (
               <div className="w-full h-full flex flex-col justify-end gap-2 overflow-hidden">
                 {!chatChannel ? (
                   <p className="text-slate-500 text-xs text-center">Twitch-Kanal eingeben, um den Live-Chat zu sehen.</p>
@@ -408,6 +492,37 @@ export default function Home() {
                       <span className="break-words">{msg.text}</span>
                     </div>
                   ))
+                )}
+              </div>
+            ) : (
+              <div className="w-full h-full flex items-center justify-center">
+                {!alertPreview ? (
+                  <p className="text-slate-500 text-xs text-center">
+                    Twitch-Kanal eingeben oder Test-Alert auslösen, um die Optik zu sehen.
+                  </p>
+                ) : (
+                  <div
+                    key={alertPreview.id}
+                    className={`flex items-center gap-3 shadow-xl text-center ${
+                      fontStyles[alertsFont] || fontStyles.rajdhani
+                    } ${chatBubbleStyles[alertsStyle] || chatBubbleStyles.pill}`}
+                    style={{
+                      backgroundColor: alertsStyle === 'minimal' ? 'transparent' : alertsBg,
+                      color: alertsTextColor,
+                    }}
+                  >
+                    <span className="text-2xl shrink-0">{alertIcons[alertPreview.type]}</span>
+                    <div className="flex flex-col items-start">
+                      <span className="text-xs font-extrabold uppercase tracking-wide">
+                        {alertHeadlineText(alertPreview)}
+                      </span>
+                      {alertSublineText(alertPreview) && (
+                        <span className="text-[11px] font-bold" style={{ color: alertsAccentColor }}>
+                          {alertSublineText(alertPreview)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
             )}
@@ -882,6 +997,181 @@ export default function Home() {
           </div>
         )}
 
+        {/* Formular Alert Box */}
+        {activeTab === 'alerts' && (
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                Twitch-Kanalname
+              </label>
+              <input
+                type="text"
+                placeholder="z.B. deinkanal"
+                value={alertsChannel}
+                onChange={(e) => setAlertsChannel(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+              />
+              <p className="text-[11px] text-slate-500 mt-1.5">
+                Sub/Resub/Gift-Sub/Raid-Events laufen über denselben anonymen Twitch-Chat-Zugang wie die Chat-Box.
+              </p>
+            </div>
+
+            <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+              <label className="block text-xs uppercase tracking-wider text-slate-400 mb-3 font-semibold">
+                Test-Alert auslösen
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <button onClick={() => showTestAlert('sub')} className="bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 px-2 rounded-xl text-xs transition-all">Sub</button>
+                <button onClick={() => showTestAlert('resub')} className="bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 px-2 rounded-xl text-xs transition-all">Resub</button>
+                <button onClick={() => showTestAlert('subgift')} className="bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 px-2 rounded-xl text-xs transition-all">Gift Sub</button>
+                <button onClick={() => showTestAlert('submysterygift')} className="bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 px-2 rounded-xl text-xs transition-all">Gift Bomb</button>
+                <button onClick={() => showTestAlert('raid')} className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-2 rounded-xl text-xs transition-all">Raid</button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Hintergrundfarbe
+                </label>
+                <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2">
+                  <input
+                    type="color"
+                    value={alertsBg}
+                    onChange={(e) => setAlertsBg(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer bg-transparent border-0"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Textfarbe
+                </label>
+                <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2">
+                  <input
+                    type="color"
+                    value={alertsTextColor}
+                    onChange={(e) => setAlertsTextColor(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer bg-transparent border-0"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Akzentfarbe
+                </label>
+                <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2">
+                  <input
+                    type="color"
+                    value={alertsAccentColor}
+                    onChange={(e) => setAlertsAccentColor(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer bg-transparent border-0"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Design-Stil
+                </label>
+                <select
+                  value={alertsStyle}
+                  onChange={(e) => setAlertsStyle(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
+                >
+                  <option value="pill">Pill (Abgerundet)</option>
+                  <option value="square">Square (Modern / Eckig)</option>
+                  <option value="minimal">Minimal (Transparent)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Schriftart
+                </label>
+                <select
+                  value={alertsFont}
+                  onChange={(e) => setAlertsFont(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 text-white"
+                >
+                  <option value="rajdhani">Rajdhani (Gaming)</option>
+                  <option value="orbitron">Orbitron (Futuristic)</option>
+                  <option value="montserrat">Montserrat (Clean)</option>
+                  <option value="sans">Sans-Serif (Standard)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Anzeigedauer (Sek.)
+                </label>
+                <input
+                  type="number"
+                  min="2"
+                  max="30"
+                  value={alertsDuration}
+                  onChange={(e) => setAlertsDuration(Number(e.target.value))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  Min. Raid-Zuschauer
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={alertsMinRaid}
+                  onChange={(e) => setAlertsMinRaid(Number(e.target.value))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500"
+                />
+              </div>
+            </div>
+
+            <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+              <label className="block text-xs uppercase tracking-wider text-slate-400 mb-3 font-semibold">
+                Event-Typen anzeigen
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <label className="flex items-center gap-2 text-xs text-slate-300 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={alertsShowSubs}
+                    onChange={(e) => setAlertsShowSubs(e.target.checked)}
+                    className="accent-purple-500 w-4 h-4"
+                  />
+                  Subs
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-300 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={alertsShowGifts}
+                    onChange={(e) => setAlertsShowGifts(e.target.checked)}
+                    className="accent-purple-500 w-4 h-4"
+                  />
+                  Gift Subs
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-300 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={alertsShowRaids}
+                    onChange={(e) => setAlertsShowRaids(e.target.checked)}
+                    className="accent-purple-500 w-4 h-4"
+                  />
+                  Raids
+                </label>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Output Link */}
         <div className="mt-8 pt-6 border-t border-slate-800">
           <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
@@ -889,7 +1179,8 @@ export default function Home() {
               activeTab === 'social' ? 'Social Multi-Overlay' :
               activeTab === 'goal' ? 'Goal Bar' :
               activeTab === 'donation' ? 'Donation Goal Overlay' :
-              'Chat Box'
+              activeTab === 'chat' ? 'Chat Box' :
+              'Alert Box'
             })
           </label>
           <div className="flex gap-2">
