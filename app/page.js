@@ -84,26 +84,92 @@ export default function Home() {
   const [testAlert, setTestAlert] = useState(null);
 
   const [copied, setCopied] = useState(false);
+  const [panelLinkCopied, setPanelLinkCopied] = useState(false);
 
   // Preview State für Social Rotation
   const [previewIndex, setPreviewIndex] = useState(0);
   const [previewActive, setPreviewActive] = useState(true);
 
+  // Jeder Streamer bekommt eine eigene ID + geheimen Schlüssel — kein Login,
+  // stattdessen ein privater Link (wie bei Notion/Google Docs Freigabe-Links),
+  // damit mehrere Streamer sich nicht gegenseitig die Donation-Daten überschreiben.
+  const [streamerAuth, setStreamerAuth] = useState(null);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const keyParam = url.searchParams.get('key');
+
+    if (keyParam && keyParam.includes('.')) {
+      const [id, secret] = keyParam.split('.');
+      const auth = { id, secret };
+      localStorage.setItem('streamerAuth', JSON.stringify(auth));
+      setStreamerAuth(auth);
+      window.history.replaceState({}, '', window.location.pathname);
+      return;
+    }
+
+    const saved = localStorage.getItem('streamerAuth');
+    if (saved) {
+      try {
+        setStreamerAuth(JSON.parse(saved));
+        return;
+      } catch {
+        // ungültige Daten, neu erzeugen
+      }
+    }
+
+    const auth = { id: crypto.randomUUID(), secret: crypto.randomUUID() };
+    localStorage.setItem('streamerAuth', JSON.stringify(auth));
+    setStreamerAuth(auth);
+  }, []);
+
+  const panelLink = streamerAuth
+    ? `${typeof window !== 'undefined' ? window.location.origin : ''}/?key=${streamerAuth.id}.${streamerAuth.secret}`
+    : '';
+
+  const handleCopyPanelLink = () => {
+    navigator.clipboard.writeText(panelLink);
+    setPanelLinkCopied(true);
+    setTimeout(() => setPanelLinkCopied(false), 2000);
+  };
+
+  // Lädt den echten Serverstand, sobald die Identität feststeht — sonst würde das
+  // Panel beim ersten Öffnen (z.B. auf einem anderen Gerät) seine lokalen
+  // Default-Werte über den bereits vorhandenen Spendenstand schreiben.
+  const [donationLoaded, setDonationLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!streamerAuth) return;
+
+    fetch(`/api/donation?id=${encodeURIComponent(streamerAuth.id)}&once=true`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (typeof data.current === 'number') setDonationCurrent(data.current);
+        if (typeof data.target === 'number') setDonationTarget(data.target);
+        if (typeof data.donor === 'string') setDonationDonor(data.donor);
+        if (typeof data.currency === 'string') setDonationCurrency(data.currency);
+      })
+      .catch(() => {})
+      .finally(() => setDonationLoaded(true));
+  }, [streamerAuth]);
+
   // Synchronisiere Donation-Daten live über Server-Sent Events mit dem OBS-Overlay
   useEffect(() => {
-    if (activeTab !== 'donation') return;
+    if (activeTab !== 'donation' || !streamerAuth || !donationLoaded) return;
 
     fetch('/api/donation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        id: streamerAuth.id,
+        secret: streamerAuth.secret,
         current: donationCurrent,
         target: donationTarget,
         donor: donationDonor,
         currency: donationCurrency,
       }),
     }).catch(() => {});
-  }, [donationCurrent, donationTarget, donationDonor, donationCurrency, activeTab]);
+  }, [donationCurrent, donationTarget, donationDonor, donationCurrency, activeTab, streamerAuth]);
 
   // Live-Vorschau des Twitch-Chats (echte Verbindung, nur wenn ein Kanal eingetragen ist)
   const { messages: chatPreviewMessages } = useTwitchChat(
@@ -198,6 +264,7 @@ export default function Home() {
 
   const generateDonationUrl = () => {
     const params = new URLSearchParams();
+    if (streamerAuth) params.append('id', streamerAuth.id);
     params.append('current', donationCurrent.toString());
     params.append('target', donationTarget.toString());
     params.append('donor', donationDonor);
@@ -325,6 +392,33 @@ export default function Home() {
         <p className="text-slate-400 text-center mb-6 text-sm">
           Erstelle deine individuellen Overlays für OBS Studio.
         </p>
+
+        {/* Privater Panel-Link */}
+        {streamerAuth && (
+          <div className="mb-6 bg-amber-950/40 border border-amber-800/60 rounded-2xl p-4">
+            <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
+              🔑 Dein privater Panel-Link
+            </p>
+            <p className="text-[11px] text-amber-200/80 mb-2">
+              Speichere diesen Link — er ist dein einziger Zugang zu deinem Setup (z.B. für die Donation-Bar auf
+              einem anderen Gerät). Nicht öffentlich teilen!
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                readOnly
+                value={panelLink}
+                className="w-full bg-slate-950 border border-amber-900/60 rounded-xl px-4 py-2.5 text-xs font-mono text-amber-300 focus:outline-none select-all"
+              />
+              <button
+                onClick={handleCopyPanelLink}
+                className="bg-amber-600 hover:bg-amber-500 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition-all shrink-0"
+              >
+                {panelLinkCopied ? 'Kopiert! ✓' : 'Kopieren'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Tab-Steuerung */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-slate-950 p-1.5 rounded-2xl mb-6 border border-slate-800">

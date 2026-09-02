@@ -4,14 +4,17 @@ import { useState, useEffect, Suspense } from 'react';
 
 function DonationGoalOverlayContent() {
   const searchParams = useSearchParams();
-  
+  const streamerId = searchParams.get('id') || '';
+
   const [current, setCurrent] = useState(Number(searchParams.get('current')) || 0);
   const [target, setTarget] = useState(Number(searchParams.get('target')) || 100);
   const [donor, setDonor] = useState(searchParams.get('donor') || 'Keine Spenden bisher');
   const [currency] = useState(searchParams.get('currency') || '€');
 
   useEffect(() => {
-    const source = new EventSource('/api/donation');
+    if (!streamerId) return undefined;
+
+    const source = new EventSource(`/api/donation?id=${encodeURIComponent(streamerId)}`);
 
     source.onmessage = (event) => {
       try {
@@ -25,7 +28,7 @@ function DonationGoalOverlayContent() {
     };
 
     return () => source.close();
-  }, []);
+  }, [streamerId]);
 
   const percentage = target > 0 ? Math.min(Math.round((current / target) * 100), 100) : 0;
 
