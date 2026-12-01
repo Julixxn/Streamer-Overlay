@@ -1,71 +1,108 @@
 'use client';
 
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
-import { useTwitchChat } from '@/lib/useTwitchChat';
+import tmi from 'tmi.js';
+import { fontStyles } from '../lib/overlayConfig';
 
-const fontStyles = {
-  rajdhani: 'font-["Rajdhani",sans-serif]',
-  orbitron: 'font-["Orbitron",sans-serif]',
-  montserrat: 'font-["Montserrat",sans-serif]',
-  sans: 'font-sans',
-};
-
-const bubbleStyles = {
-  pill: 'rounded-2xl px-4 py-2',
-  square: 'rounded-md border border-white/10 px-4 py-2',
-  minimal: 'bg-transparent px-1 py-0.5',
-};
-
-function ChatContent() {
+function ChatOverlayContent() {
   const searchParams = useSearchParams();
 
-  const channel = searchParams.get('channel') || '';
-  const bgColor = searchParams.get('bg') || '#0f172acc';
+  const rawChannel = searchParams.get('channel') || '';
+  const channel = rawChannel.trim().toLowerCase().replace(/^#/, '');
+  const accentColor = searchParams.get('accent') || '#22c55e';
+  const bgColor = searchParams.get('bg') || '#0f172a';
   const textColor = searchParams.get('color') || '#ffffff';
   const font = searchParams.get('font') || 'rajdhani';
-  const style = searchParams.get('style') || 'pill';
-  const max = Math.min(Math.max(parseInt(searchParams.get('max'), 10) || 8, 1), 30);
-  const useUserColors = searchParams.get('userColors') !== 'false';
-  const hideCommands = searchParams.get('hideCommands') !== 'false';
 
-  const { messages } = useTwitchChat(channel, { maxMessages: max, hideCommands });
+  const [messages, setMessages] = useState([]);
+
+  useEffect(() => {
+    if (!channel) {
+      setMessages([]);
+      return;
+    }
+
+    let isCancelled = false;
+    setMessages([]);
+
+    const client = new tmi.Client({
+      connection: { secure: true, reconnect: true },
+      channels: [channel]
+    });
+
+    client.on('message', (_chan, tags, message, self) => {
+      if (self || isCancelled) return;
+
+      const entry = {
+        id: tags.id || `${Date.now()}-${Math.random()}`,
+        user: tags['display-name'] || tags.username || 'Viewer',
+        color: tags.color || accentColor,
+        text: message
+      };
+
+      setMessages((prev) => [...prev.slice(-9), entry]);
+    });
+
+    client.connect().catch(() => {});
+
+    return () => {
+      isCancelled = true;
+      client.disconnect().catch(() => {});
+    };
+  }, [channel, accentColor]);
 
   return (
-    <div className="w-screen h-screen bg-transparent flex flex-col justify-end p-6 gap-2">
+    <>
       <link
         href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&family=Orbitron:wght@700&family=Rajdhani:wght@700&display=swap"
         rel="stylesheet"
       />
 
-      {messages.map((msg) => (
-        <div
-          key={msg.id}
-          className={`animate-[chatFadeIn_0.3s_ease-out] flex items-baseline gap-2 shadow-xl ${
-            fontStyles[font] || fontStyles.rajdhani
-          } ${bubbleStyles[style] || bubbleStyles.pill}`}
-          style={{
-            backgroundColor: style === 'minimal' ? 'transparent' : bgColor,
-            color: textColor,
-          }}
-        >
-          <span
-            className="font-bold shrink-0"
-            style={{ color: useUserColors && msg.color ? msg.color : textColor }}
-          >
-            {msg.username}:
-          </span>
-          <span className="break-words">{msg.text}</span>
+      <div className="w-screen h-screen bg-transparent p-5 overflow-hidden flex flex-col justify-end">
+        <div className={`space-y-2.5 max-w-xl ${fontStyles[font] || fontStyles.rajdhani}`}>
+          {!channel ? (
+            <div
+              className="rounded-xl px-4 py-2.5 text-sm border border-white/10"
+              style={{
+                backgroundColor: `${bgColor}e6`,
+                color: textColor,
+                borderLeft: `4px solid ${accentColor}`
+              }}
+            >
+              Kein Kanal in der URL angegeben (`?channel=deinkanal`).
+            </div>
+          ) : (
+            messages.map((msg) => (
+              <div
+                key={msg.id}
+                className="rounded-xl px-4 py-2.5 text-sm border border-white/10 shadow-lg"
+                style={{
+                  backgroundColor: `${bgColor}e6`,
+                  color: textColor,
+                  borderLeft: `4px solid ${msg.color || accentColor}`
+                }}
+              >
+                <span
+                  className="font-bold mr-2"
+                  style={{ color: msg.color || accentColor }}
+                >
+                  {msg.user}:
+                </span>
+                <span className="break-words">{msg.text}</span>
+              </div>
+            ))
+          )}
         </div>
-      ))}
-    </div>
+      </div>
+    </>
   );
 }
 
 export default function ChatPage() {
   return (
-    <Suspense fallback={<div className="bg-transparent"></div>}>
-      <ChatContent />
+    <Suspense fallback={<div className="w-screen h-screen bg-transparent" />}>
+      <ChatOverlayContent />
     </Suspense>
   );
 }
